@@ -1073,3 +1073,173 @@ The legal-review items remain pending, but they do not reopen the approved produ
 No source code, repository files, database migrations, application modules or deployment configuration may be modified based solely on this decision record.
 
 The next activity must be a separate implementation-planning step, followed by explicit authorization to begin implementation.
+
+---
+
+# PART VI — FINAL SECURITY AND RELIABILITY CLARIFICATIONS
+
+The decisions in this part are approved additions to and clarifications of
+the preceding sections. Where an earlier general statement conflicts with
+this part, this part controls. These clarifications do not authorize
+implementation.
+
+## 36. Transport and database network security
+
+- All external API traffic must use HTTPS.
+- All WebSocket traffic must use WSS.
+- MySQL must not be publicly reachable.
+
+## 37. Apple token revocation
+
+- For Apple-linked accounts, the server must securely retain a revocable
+  Apple token from the first Apple sign-in, using secure storage suitable
+  for credentials.
+- When an Apple-linked account is deleted, the server must use Apple's
+  token-revocation API to revoke the stored Apple token.
+- If no usable token is available or revocation cannot be completed,
+  account deletion must still complete. The revocation failure or
+  unavailability must be recorded for operational follow-up without
+  recording the token or other credentials.
+
+## 38. Administrator access
+
+- Admin accounts cannot self-register.
+- Only the owner may create or revoke admin accounts.
+- Player sign-in never grants admin privileges.
+- Admin access requires separate authentication and authorization from
+  ordinary player access.
+- Administrative actions must be audited.
+
+## 39. Transport connections and active participation
+
+- An account may participate in only one active room or match at a time.
+- If a new authenticated WebSocket connection is established for that
+  account, it replaces the previous WebSocket connection.
+- The previous connection must no longer be able to issue commands.
+- Replacing a WebSocket connection does not itself revoke the account's
+  authentication session, transfer a seat, or alter match state.
+- A creator-removed player cannot rejoin that same room.
+- Unsupported clients cannot request or accept a rematch.
+
+## 40. Creator departure from a lobby
+
+If the room creator deliberately leaves or deletes their account while
+the room is in the lobby, ownership transfers to the earliest-joined
+currently connected player. If no eligible connected player exists, the
+room closes.
+
+This rule is distinct from the existing 60-second creator-disconnection
+transfer rule.
+
+## 41. Guest credential lifetime
+
+Guest credentials have no inactivity-based expiry in Release 1. They
+remain revocable. This policy must be revisited after legal review.
+
+The existing device-bound guest warning remains mandatory. It must also
+state that losing the guest session means losing the guest account.
+
+## 42. Outage treatment of lobby and rematch timers
+
+- Time spent during a server outage does not count toward lobby inactivity
+  expiry or rematch-offer acceptance timers.
+- On recovery, an active rematch offer restarts with its full 60-second
+  acceptance period.
+- The absolute two-hour maximum lobby lifetime remains unchanged and is
+  not extended by an outage.
+
+## 43. Command idempotency and lifecycle commands
+
+- Check command identity/idempotency before rejecting a command for a
+  stale state version.
+- A duplicate command returns the current authoritative state and must
+  not apply its action again.
+- "I'm back" and deliberate-leave commands are evaluated against current
+  authoritative eligibility and command identity. An older client state
+  version alone does not cause rejection; current eligibility must still
+  be satisfied.
+- Other commands continue to require valid current state versions.
+
+## 44. Invitation token uniqueness
+
+Each room invitation link must contain a unique per-room invitation
+token separate from the room code. Reusing a room code must never make
+an earlier room's invitation link valid again.
+
+## 45. Match restoration after possible data loss
+
+If a match is restored from backup and committed actions may have been
+lost, that match is unsafe to resume and must be marked `ABANDONED`.
+Apply the already-approved abandoned-match result and statistics rules.
+
+## 46. Turn timer after outage recovery
+
+Following outage recovery, if the match is safe to restore, the current
+turn's decision timer begins when the current player reconnects or when
+60 seconds have elapsed after recovery, whichever occurs first. The
+fresh 60-second disconnection grace period applies. If the match cannot
+be safely restored, it must be marked `ABANDONED`.
+
+## 47. Guest web account-deletion verification
+
+Guests may request account deletion through the required web-based
+deletion path using a one-time verification code generated in the app.
+A guest who has lost the device must use the published support contact
+for account-deletion assistance.
+
+## 48. Refresh-token rotation and retry protocol
+
+- The app creates a unique ID for each refresh request and securely
+  persists that ID before sending the request.
+- A retry using the same old refresh token and the same request ID must
+  return the same rotation result until the replacement refresh token is
+  first successfully used.
+- Any other reuse of the old refresh token revokes the affected session.
+- The server binds the request ID to the relevant session and old-token
+  identity. A request ID cannot be reused with a different old token.
+- The server securely retains enough information to return the exact
+  same replacement result for a legitimate retry. It must not log the
+  token or response secret.
+- Once the replacement token is first used, the old token is no longer
+  accepted, including with the original request ID.
+- The guest warning must explicitly state that losing the session means
+  losing the guest account.
+
+## 49. WebSocket connection tickets and command authorization
+
+- WebSocket connection tickets are single-use.
+- Tickets expire after 30 seconds.
+- Tickets are bound to the account and session for which they were issued.
+- Room access and current seat eligibility must be checked on every
+  command; possession of a connection ticket does not grant permanent
+  room authorization.
+
+## 50. Security and reliability test coverage
+
+Automated tests must cover:
+
+- TypeScript/Java game-rule and bot parity.
+- Timer expiry and timer recovery.
+- Concurrent, duplicate and stale commands.
+- Reconnection and reclaim.
+- Refresh-token rotation, legitimate retry and token reuse.
+- WebSocket ticket expiry, replay and account/session binding.
+- Room and seat authorization.
+- Flyway migrations against the supported MySQL version.
+
+Use repeatable clocks and dice in tests. Database integration tests must
+use real MySQL through Testcontainers.
+
+## 51. Server-side dice generation
+
+The server must generate dice outcomes using a cryptographically secure
+random source. Clients must never supply or select authoritative dice
+outcomes.
+
+## 52. Existing source reference
+
+`LudoGame` commit `712c96b` is the reference baseline for existing
+TypeScript gameplay and Normal bot behaviour. The Java implementation
+must be tested against that reference. Offline gameplay must not be
+changed to accommodate the online backend.
+
