@@ -4,7 +4,7 @@
 **Release:** Release 1  
 **Market:** India-first  
 **Document type:** Final product and architecture decision record  
-**Implementation status:** Not yet authorized  
+**Implementation status:** Release 1 guest upgrade and confirmed account switching authorized; see the backend API reference for implemented contracts.
 **Legal status:** Retention, age verification and privacy review remain pending launch blockers.
 
 ---

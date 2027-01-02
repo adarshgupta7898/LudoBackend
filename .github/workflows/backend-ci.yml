@@ -1,0 +1,47 @@
+
+name: Backend CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches:
+      - "**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java and Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: ludo-backend/pom.xml
+
+      - name: Make Maven wrapper executable
+        working-directory: ludo-backend
+        run: chmod +x ./mvnw
+
+      - name: Verify backend
+        working-directory: ludo-backend
+        run: ./mvnw --batch-mode --no-transfer-progress clean verify
+
+      - name: Publish application artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ludo-backend-${{ github.sha }}
+          path: ludo-backend/target/ludo-backend-*.jar
+          if-no-files-found: error

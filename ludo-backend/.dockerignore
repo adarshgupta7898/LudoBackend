@@ -1,0 +1,5 @@
+target/*
+!target/ludo-backend-*.jar
+.env
+.env.*
+!/.env.example
